@@ -23,7 +23,6 @@ const $ = (id) => document.getElementById(id);
 const els = {
   form: $('form'),
   user: $('user'),
-  apiKey: $('apiKey'),
   month: $('month'),
   cols: $('cols'),
   rows: $('rows'),
@@ -47,7 +46,7 @@ const els = {
 
 /** Form values remembered between visits, saved to localStorage under STORAGE_KEY. */
 const STORAGE_KEY = 'lastfm-10x10';
-const FIELDS = ['user', 'apiKey', 'cols', 'rows', 'names'];
+const FIELDS = ['user', 'cols', 'rows', 'names'];
 const CHECKS = ['showPlays', 'showRank', 'skipNoCover'];
 
 // ---- Saved settings ----
@@ -59,6 +58,11 @@ function loadSettings() {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     for (const f of FIELDS) if (s[f] != null) els[f].value = s[f];
     for (const c of CHECKS) if (s[c] != null) els[c].checked = s[c];
+    // Earlier versions stored the API key in the browser. Remove it if present.
+    if ('apiKey' in s) {
+      delete s.apiKey;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    }
   } catch {
     /* storage unavailable */
   }
@@ -122,13 +126,13 @@ let controller = null;
  * Look up missing covers for the albums the grid will show. With skipNoCover on,
  * albums without art drop out, so the window widens until the grid can be filled.
  */
-async function ensureCovers(albums, count, skipNoCover, apiKey, signal) {
+async function ensureCovers(albums, count, skipNoCover, signal) {
   let end = count;
   for (;;) {
     const batch = albums.slice(0, end).filter((a) => !a.coverChecked);
     if (batch.length) {
       setStatus('looking up missing covers');
-      await fillMissingCovers(batch, apiKey, signal);
+      await fillMissingCovers(batch, signal);
       for (const a of batch) a.coverChecked = true;
     }
     if (!skipNoCover || end >= albums.length) return;
@@ -197,7 +201,6 @@ async function draw() {
       current.albums,
       opts.cols * opts.rows,
       opts.skipNoCover,
-      els.apiKey.value.trim(),
       controller?.signal,
     );
   } catch (e) {
@@ -229,9 +232,8 @@ async function make(event) {
   saveSettings();
 
   const user = els.user.value.trim();
-  const apiKey = els.apiKey.value.trim();
   const month = els.month.value;
-  if (!user || !apiKey || !month) return;
+  if (!user || !month) return;
 
   const key = `${user.toLowerCase()}|${month}`;
   controller?.abort();
@@ -251,7 +253,6 @@ async function make(event) {
     const [from, to] = monthRange(month);
     const tracks = await fetchScrobbles({
       user,
-      apiKey,
       from,
       to,
       signal,
@@ -270,7 +271,7 @@ async function make(event) {
     if (e instanceof LastfmError) {
       const hint =
         e.code === 10
-          ? ' Check the API key.'
+          ? ' Check LASTFM_API_KEY in .env.'
           : e.code === 6
             ? ' Check the username.'
             : e.code === 17
@@ -314,23 +315,15 @@ async function copy(button, lines) {
 
 // ---- Startup ----
 
-// js/config.js is optional and gitignored. When it provides a key, the key field
-// is hidden; without it, the page asks for one.
-let config = {};
+// The server supplies the default username from .env. The API key stays on the server.
 try {
-  config = await import('./config.js');
+  const config = await fetch('/api/config').then((r) => r.json());
+  if (config.defaultUser) els.user.value = config.defaultUser;
 } catch {
-  /* no config file */
+  /* no default user */
 }
-if (config.API_KEY) {
-  els.apiKey.value = config.API_KEY;
-  els.apiKey.required = false;
-  $('apiKeyField').hidden = true;
-}
-if (config.DEFAULT_USER) els.user.value = config.DEFAULT_USER;
 
 loadSettings();
-if (config.API_KEY) els.apiKey.value = config.API_KEY; // config wins over a stored key
 els.month.value = defaultMonth();
 els.month.max = currentMonth();
 els.form.addEventListener('submit', make);

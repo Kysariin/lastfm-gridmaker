@@ -168,16 +168,6 @@ input[type='month']::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-.hint {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--dim);
-}
-
-.hint:hover {
-  color: var(--iris);
-}
-
 .checks {
   display: flex;
   flex-direction: column;

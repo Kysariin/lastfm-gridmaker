@@ -15,9 +15,10 @@ Collage generators like tapmusic use Last.fm's rolling periods (7 days,
 1 month, 3 months), which don't line up with calendar months. This tool counts
 every play inside the month itself.
 
-It is plain HTML, CSS and JavaScript with no dependencies and no build step.
+The page is plain HTML, CSS and JavaScript with no build step, served by a
+small Node server with no dependencies that keeps the Last.fm API key private.
 
-## Features
+## features
 
 - Exact play counts for any calendar month, in your local time zone
 - Grid sizes from 1×1 to 20×20, exported as a PNG at 300px per cover (3000×3000 for 10×10)
@@ -26,41 +27,36 @@ It is plain HTML, CSS and JavaScript with no dependencies and no build step.
 - Ranked album and song lists that can be copied as plain text
 - Layout and caption changes redraw instantly from cached data
 
-## Running it
+## running it
 
-The scripts are ES modules, which browsers will not load from a `file://`
-page, so the folder has to be served over HTTP. Any static server works:
+Requires Node 21.7 or later.
 
-```bash
-python -m http.server 8790
-```
+1. Get a free Last.fm API key at <https://www.last.fm/api/account/create>.
+   Only the application name is required. The callback URL can be left blank,
+   because this tool only reads public data and never signs in.
+2. Copy `.env.example` to `.env` and fill it in:
 
-Then open <http://localhost:8790>.
+   ```
+   LASTFM_API_KEY=your key
+   LASTFM_DEFAULT_USER=your username
+   ```
 
-### API key
+3. Start the server:
 
-Last.fm requires an API key for every request. Keys are free from
-<https://www.last.fm/api/account/create>; only the application name is
-required, and the callback URL can be left blank because this tool only reads
-public data and never signs in.
+   ```bash
+   npm start
+   ```
 
-To keep the key out of the page, copy `js/config.example.js` to `js/config.js`
-and fill it in:
+4. Open <http://localhost:8790>.
 
-```js
-export const API_KEY = 'your key';
-export const DEFAULT_USER = 'your username';
-```
+`.env` is gitignored, and the server is the only thing that reads it.
 
-`js/config.js` is gitignored. Without it, the page shows a field for the key
-and remembers it in `localStorage`.
-
-## How it works
+## how it works
 
 This section walks through the problems the tool has to solve, in the order
 the data flows through it.
 
-### 1. Getting exact monthly counts
+### 1. getting exact monthly counts
 
 Last.fm offers two ways to ask what someone listened to.
 
@@ -74,7 +70,7 @@ and accepts `from` and `to` timestamps. That is the one this tool uses: it
 downloads every scrobble in the month and counts them itself. More requests,
 but the numbers are exact and any date range works.
 
-### 2. Defining "a month"
+### 2. defining "a month"
 
 A month boundary is a moment in time, and which moment depends on where you
 are: midnight on 1 November in New York is 04:00 UTC. The API takes UTC unix
@@ -91,7 +87,7 @@ Deriving the end from the start of the next month also gets daylight saving
 right for free. November in the US starts in EDT and ends in EST, and the
 range comes out one hour longer than 30 × 24 hours, as it should.
 
-### 3. Paging, politely
+### 3. paging, politely
 
 `getRecentTracks` returns at most 200 scrobbles per page, so a month of
 listening is usually several pages. The first request reports how many pages
@@ -130,7 +126,7 @@ Two quirks of the response format are handled while flattening pages:
 - If something is playing right now, it appears at the top of page 1 marked
   `nowplaying`. It has not been scrobbled yet, so it is skipped.
 
-### 4. Ranking
+### 4. ranking
 
 Albums and songs share one ranking function. Each scrobble is reduced to a key
 of lowercased artist plus name, and plays are counted in a `Map`. Lowercasing
@@ -144,7 +140,7 @@ a rule that gives the same answer every time. The tie-breaks are, in order:
 2. Artist name, alphabetically
 3. Album or song title, alphabetically
 
-### 5. Covers
+### 5. covers
 
 Each scrobble carries the album's artwork URLs, but sometimes they are empty
 or point to Last.fm's grey star placeholder. The placeholder has an ordinary
@@ -152,7 +148,7 @@ looking URL, so it is recognised by its file hash. Albums on the grid that
 still have no cover get one `album.getInfo` lookup; any that Last.fm doesn't
 know become a text tile with the album and artist names.
 
-### 6. Drawing and exporting
+### 6. drawing and exporting
 
 The grid is drawn on a `<canvas>` at full export size and scaled down with CSS
 for display, so the PNG you download is exactly what is on screen.
@@ -167,28 +163,64 @@ image.crossOrigin = 'anonymous';
 ```
 
 and the image server answers with `Access-Control-Allow-Origin: *`. Last.fm's
-image CDN does send that header, which is what makes a purely client-side
-version of this tool possible. Without it, every cover would need to go
-through a proxy server.
+image CDN does send that header, so covers load straight from Last.fm into the
+browser. Without it, every image would also need to go through the server.
 
 Caption text is drawn with a dark outline (`strokeText`, then `fillText` on
 top) rather than over a shaded band, so it stays readable on any cover without
 darkening the artwork. Canvas text also does not wait for webfonts to load,
 so the renderer calls `document.fonts.load()` before drawing.
 
-## Project layout
+### 7. keeping the api key private
+
+Anything the browser uses, the person using the browser can read. If the page
+itself sent the key to Last.fm, it would sit in the JavaScript, in the request
+URLs in the network tab, and anywhere the page was deployed. Hiding it in a
+config file only keeps it out of git; it is still sent to every visitor.
+
+The only way to keep a key secret from the browser is to never give it to the
+browser. So the page doesn't talk to Last.fm directly. It calls this project's
+own server, which adds the key and forwards the request:
 
 ```
+browser                         server.js                          Last.fm
+GET /api/lastfm?method=...  ->  adds api_key from .env       ->  ws.audioscrobbler.com
+                            <-  passes the JSON back         <-
+```
+
+Some details that matter for a proxy like this:
+
+- **An allowlist of methods.** The server only forwards `user.getRecentTracks`
+  and `album.getInfo`. A proxy that forwards anything is a free way for anyone
+  who can reach it to spend your key's rate limit.
+- **Client keys are dropped.** Any `api_key` the browser sends is ignored, so
+  the server's key is always the one used.
+- **No hidden files are served.** The same server serves the static site, and
+  it refuses any path with a segment starting with `.`, which keeps `.env` and
+  `.git` out of reach. It also refuses paths that resolve outside the project.
+- **Errors keep Last.fm's shape.** Proxy failures are returned as
+  `{ error, message }` like Last.fm's own errors, so the client's retry logic
+  treats both the same way.
+- **Localhost only.** The server listens on `127.0.0.1`, so it can't be
+  reached from other machines on the network.
+
+Album art doesn't need this: image URLs carry no key, so they still load
+directly from Last.fm's CDN.
+
+## project layout
+
+```
+server.js             static file server and Last.fm proxy (holds the API key)
+.env.example          template for .env (API key, default user, port)
 index.html            page structure: settings rail, grid, ranked lists
 css/style.css         styling and design tokens
 js/
   app.js              form handling, caching, redraws, download and copy
   lastfm.js           API requests, paging, retries, ranking, cover lookup
   grid.js             canvas rendering and captions
-  config.example.js   template for js/config.js (API key, default user)
 ```
 
-## Limitations
+## limitations
 
 - Albums are grouped by name, so "Album" and "Album (Deluxe Edition)" count
   separately, as they do on Last.fm itself.
@@ -196,6 +228,6 @@ js/
   count toward songs.
 - A very heavy month (tens of thousands of scrobbles) takes a while to fetch,
   since every page has to be downloaded.
-- The API key is visible to anyone who opens the page's source. That is
-  normal for a client-side Last.fm app, because every call made here is a
-  public read, but it is why the key lives in a gitignored file.
+- It needs the Node server running, so it can't be hosted as a plain static
+  site (GitHub Pages, for example) without moving the proxy to a serverless
+  function.

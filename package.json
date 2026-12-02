@@ -1,0 +1,13 @@
+{
+  "name": "lastfm-10x10",
+  "version": "1.0.0",
+  "description": "Turns a month of Last.fm scrobbles into a ranked grid of album covers.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=21.7"
+  }
+}

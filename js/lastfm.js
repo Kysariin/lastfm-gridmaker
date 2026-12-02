@@ -2,13 +2,15 @@
  * Last.fm data layer.
  *
  * Fetches every scrobble in a time range and ranks the albums and songs in it
- * by play count. The Last.fm API responds with `Access-Control-Allow-Origin: *`,
- * so all of this runs directly in the browser with no server of its own.
+ * by play count. Requests go to this project's own server (server.js), which
+ * adds the API key and forwards them to Last.fm, so the key never reaches the
+ * browser.
  *
  * API reference: https://www.last.fm/api
  */
 
-const API_ROOT = 'https://ws.audioscrobbler.com/2.0/';
+/** The server's proxy endpoint. It accepts the same query parameters as Last.fm, minus the key. */
+const API_ROOT = '/api/lastfm';
 
 /** Largest page size user.getRecentTracks accepts. */
 const PAGE_SIZE = 200;
@@ -69,9 +71,9 @@ async function pool(items, limit, task) {
  * Network errors, 5xx/429 responses and retryable API errors are retried with backoff;
  * anything else (bad key, unknown user, private profile) is thrown immediately.
  */
-async function call(params, apiKey, signal) {
-  const url = new URL(API_ROOT);
-  for (const [key, value] of Object.entries({ ...params, api_key: apiKey, format: 'json' })) {
+async function call(params, signal) {
+  const url = new URL(API_ROOT, location.origin);
+  for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
 
@@ -121,17 +123,17 @@ export function pickImage(images) {
  * The first page reports how many pages exist; the rest are then fetched in
  * parallel. `onProgress(pagesDone, totalPages)` is called as each page arrives.
  */
-export async function fetchScrobbles({ user, apiKey, from, to, onProgress, signal }) {
+export async function fetchScrobbles({ user, from, to, onProgress, signal }) {
   const params = { method: 'user.getrecenttracks', user, from, to, limit: PAGE_SIZE };
 
-  const first = await call({ ...params, page: 1 }, apiKey, signal);
+  const first = await call({ ...params, page: 1 }, signal);
   const totalPages = Number(first.recenttracks?.['@attr']?.totalPages) || 1;
   let done = 1;
   onProgress?.(done, totalPages);
 
   const remaining = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
   const rest = await pool(remaining, CONCURRENCY, async (page) => {
-    const data = await call({ ...params, page }, apiKey, signal);
+    const data = await call({ ...params, page }, signal);
     onProgress?.(++done, totalPages);
     return data;
   });
@@ -219,12 +221,12 @@ export function rankSongs(scrobbles) {
  * Scrobble data sometimes omits artwork that the album page has. Albums Last.fm
  * does not recognise are left without an image and drawn as text tiles.
  */
-export async function fillMissingCovers(albums, apiKey, signal) {
+export async function fillMissingCovers(albums, signal) {
   const missing = albums.filter((album) => !album.image);
   await pool(missing, CONCURRENCY, async (album) => {
     try {
       const params = { method: 'album.getinfo', artist: album.artist, album: album.album, autocorrect: 1 };
-      const data = await call(params, apiKey, signal);
+      const data = await call(params, signal);
       album.image = pickImage(data.album?.image);
     } catch (error) {
       if (error.name === 'AbortError') throw error;

@@ -1,5 +1,5 @@
-# Personal API key
-js/config.js
+# API key and personal settings
+.env
 
 # Local editor and tooling settings
 .claude/
