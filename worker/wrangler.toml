@@ -1,0 +1,20 @@
+# Cloudflare Worker that proxies Last.fm for the GitHub Pages site.
+# Deploy with `npm run worker:deploy`; see the README for first-time setup.
+
+name = "lastfm-gridmaker"
+main = "index.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# Only the published page may call the worker. Add more origins comma-separated.
+ALLOWED_ORIGINS = "https://kysariin.github.io"
+
+# At most 300 requests per visitor per minute. A month is usually 10 to 20
+# requests; a year of heavy listening is around 100.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 300
+  period = 60

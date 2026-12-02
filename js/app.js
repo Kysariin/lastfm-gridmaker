@@ -15,6 +15,7 @@ import {
 } from './lastfm.js';
 import { renderGrid, addTitleBand } from './grid.js';
 import { monthPeriod, rangePeriod, isoDate, isoMonth } from './period.js';
+import { API_BASE } from './api-base.js';
 
 /** How many songs the songs list shows. */
 const SONG_LIMIT = 100;
@@ -356,9 +357,9 @@ async function copy(button, lines) {
 
 // ---- Startup ----
 
-// The server supplies the default username from .env. The API key stays on the server.
+// The local server supplies the default username from .env; the public worker leaves it blank.
 try {
-  const config = await fetch('/api/config').then((r) => r.json());
+  const config = await fetch(`${API_BASE}/api/config`).then((r) => r.json());
   if (config.defaultUser) els.user.value = config.defaultUser;
 } catch {
   /* no default user */

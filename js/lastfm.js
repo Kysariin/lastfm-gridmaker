@@ -2,17 +2,18 @@
  * Last.fm data layer.
  *
  * Fetches every scrobble in a time range and ranks the albums and songs in it
- * by play count. Requests go to this project's own server (server.js), which
- * adds the API key and forwards them to Last.fm, so the key never reaches the
- * browser.
+ * by play count. Requests go to this project's own proxy (server.js locally,
+ * the Cloudflare worker when published), which adds the API key and forwards
+ * them to Last.fm, so the key never reaches the browser.
  *
  * API reference: https://www.last.fm/api
  */
 
 import { findItunesCover } from './itunes.js';
+import { API_BASE } from './api-base.js';
 
-/** The server's proxy endpoint. It accepts the same query parameters as Last.fm, minus the key. */
-const API_ROOT = '/api/lastfm';
+/** The proxy endpoint. It accepts the same query parameters as Last.fm, minus the key. */
+const API_ROOT = `${API_BASE}/api/lastfm`;
 
 /** Largest page size user.getRecentTracks accepts. */
 const PAGE_SIZE = 200;

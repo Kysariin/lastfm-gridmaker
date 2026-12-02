@@ -17,8 +17,10 @@ Some collage generators use Last.fm's rolling periods (7 days, 1 month,
 3 months), which don't line up with calendar months. This tool counts
 every play inside the month itself.
 
-The page is plain HTML, CSS and JavaScript with no build step, served by a
-small Node server with no dependencies that keeps the Last.fm API key private.
+The page is plain HTML, CSS and JavaScript with no build step. It's published
+on GitHub Pages, and anyone can use it without a Last.fm account or API key:
+requests go through a small Cloudflare Worker that holds the key. Locally, a
+Node server with no dependencies does the same job.
 
 ## features
 
@@ -31,7 +33,7 @@ small Node server with no dependencies that keeps the Last.fm API key private.
 - Layout and caption changes redraw instantly from cached data
 - Settings (username, grid size, captions, period) are remembered in the browser
 
-## running it
+## running it locally
 
 Requires Node 21.7 or later.
 
@@ -54,6 +56,33 @@ Requires Node 21.7 or later.
 4. Open <http://localhost:8790>.
 
 `.env` is gitignored, and the server is the only thing that reads it.
+
+## publishing it
+
+The published site is two pieces: the static page on GitHub Pages, and a
+Cloudflare Worker that stands in for `server.js`. Both are free.
+
+**The worker** (one-time setup, needs a free Cloudflare account):
+
+```bash
+npx wrangler login                         # opens the browser to sign in
+npx wrangler secret put LASTFM_API_KEY   --config worker/wrangler.toml            # paste the key when prompted
+npm run worker:deploy                      # prints the worker's address
+```
+
+Put the printed address into `WORKER_URL` in `js/api-base.js`, and make sure
+`ALLOWED_ORIGINS` in `worker/wrangler.toml` matches the Pages site's origin
+(for `https://<user>.github.io/lastfm-gridmaker/`, that's
+`https://<user>.github.io`). After changing either file, deploy the worker again.
+
+**The page:** in the repository's settings on GitHub, under Pages, publish
+from the `main` branch, root folder. The page detects that it isn't on
+localhost and sends its requests to the worker.
+
+To try the worker locally before deploying, put the key in
+`worker/.dev.vars` (gitignored, same `LASTFM_API_KEY=` format as `.env`, plus
+an `ALLOWED_ORIGINS=` line listing the local origin) and run
+`npm run worker:dev`.
 
 ## how it works
 
@@ -248,16 +277,64 @@ Some details that matter for a proxy like this:
 Album art doesn't need this: image URLs carry no key, so they still load
 directly from Last.fm's CDN.
 
+### 8. publishing without a server
+
+GitHub Pages only serves files. It can't run `server.js`, so on its own the
+published page would have to send the key from the browser, which is exactly
+what section 7 rules out. The fix is to run the proxy somewhere else and keep
+the page on Pages:
+
+```
+browser (github pages)  ->  cloudflare worker (key stored as a secret)  ->  Last.fm
+```
+
+A Cloudflare Worker is a small function that runs on Cloudflare's servers in
+response to HTTP requests. The free tier allows 100,000 requests a day, and one
+monthly grid takes roughly 10 to 20, so it covers thousands of grids a day.
+
+The forwarding code is the same in both places. `lib/lastfm-proxy.js` uses
+only the standard `fetch` API, which Node and Workers both provide, so
+`server.js` and `worker/index.js` are thin wrappers around it. A fix to the
+proxy fixes both.
+
+The worker is reachable by anyone on the internet, which the local server
+isn't, so it adds two protections:
+
+- **An origin check.** Browsers attach an `Origin` header to cross-site
+  requests, naming the site that made them. The worker only answers requests
+  from the published page's origin and only grants that origin CORS access, so
+  other websites can't use it from their visitors' browsers. A script can fake
+  the header, so this stops casual reuse, not a determined person.
+- **A rate limit per visitor.** Cloudflare's rate limiting binding counts
+  requests per IP address, and after 300 in a minute the worker answers with
+  HTTP 429 and Last.fm's own rate limit error code (29). The page already
+  retries that code with backoff, so a heavy but legitimate user just slows
+  down. This is what limits someone who gets past the origin check.
+
+Even if both were bypassed, all anyone could do is make the same two read-only
+Last.fm requests the site makes. The API key can't change anything on a
+Last.fm account; that needs the separate shared secret, which isn't used here.
+
+The page picks its API address at runtime in `js/api-base.js`: on localhost it
+uses relative `/api/...` paths, served by `server.js`, and anywhere else it
+uses the worker's address. The same files work in both places without a build
+step.
+
 ## project layout
 
 ```
-server.js             static file server and Last.fm proxy (holds the API key)
-package.json          npm start; no dependencies
+server.js             local static file server and Last.fm proxy (reads .env)
+lib/lastfm-proxy.js   the proxy itself, shared by server.js and the worker
+worker/
+  index.js            Cloudflare Worker: origin check, rate limit, proxy
+  wrangler.toml       worker name, allowed origins, rate limit settings
+package.json          npm scripts: start, worker:dev, worker:deploy
 .env.example          template for .env (API key, default user, port)
 index.html            page structure: settings rail, grid, ranked lists
 css/style.css         styling and design tokens
 js/
   app.js              form handling, caching, redraws, download and copy
+  api-base.js         where API requests go: local server or the worker
   lastfm.js           API requests, paging, retries, ranking, cover lookup
   itunes.js           cover art fallback via the iTunes Search API
   period.js           months and date ranges: boundaries, labels, file names
@@ -273,6 +350,6 @@ js/
 - Long ranges take a while to fetch, since every page of scrobbles has to be
   downloaded. Four months of my listening (about 5,500 scrobbles) takes around
   15 seconds; a year of heavy listening could take a few minutes.
-- It needs the Node server running, so it can't be hosted as a plain static
-  site (GitHub Pages, for example) without moving the proxy to a serverless
-  function.
+- Everyone using the published site shares one API key and its rate limit.
+  That's fine at personal or small-community scale; heavy traffic could get
+  the key throttled by Last.fm.

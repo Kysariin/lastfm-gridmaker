@@ -1,5 +1,11 @@
 # API key and personal settings
 .env
+worker/.dev.vars
+
+# Wrangler build output and caches
+.wrangler/
+worker/.wrangler/
+node_modules/
 
 # Local editor and tooling settings
 .claude/
