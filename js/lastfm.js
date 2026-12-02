@@ -31,8 +31,8 @@ const BACKOFF_MS = 800;
 const RETRYABLE_CODES = new Set([8, 11, 16, 29]);
 
 /**
- * Last.fm serves this grey star image when an album has no artwork. Its URL looks
- * like any other cover, so it is recognised by its file hash and treated as missing.
+ * Last.fm serves this gray star image when an album has no artwork. Its URL looks
+ * like any other cover, so it is recognized by its file hash and treated as missing.
  */
 const PLACEHOLDER_HASH = '2a96cbd8b46e442fc41c2b86b821562f';
 

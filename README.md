@@ -1,10 +1,11 @@
-# lastfm-10x10
+# lastfm-gridmaker
 
-A browser tool that turns one month of Last.fm scrobbles into a 10×10 grid of
-album covers, ranked by how many times each album was played. It also works
-for any date range, like a single week or a four-month stretch. The most-played
-album sits top-left and the ranking reads left to right, top to bottom. Below
-the grid are the ranked album list and the month's top 100 songs.
+A browser tool that turns a month of Last.fm scrobbles into a grid of album
+covers, ranked by how many times each album was played. It also works for any
+date range, like a single week or a four-month stretch, and any grid size from
+1×1 to 20×20, with 10×10 as the default. The most-played album sits top-left
+and the ranking reads left to right, top to bottom. Below the grid are the
+ranked album list and the period's top 100 songs.
 
 For over two years I've made a "Spotify 10×10" at the end of every month: a
 grid of my most-played albums, built from my Last.fm data and labeled Spotify
@@ -12,7 +13,7 @@ because more people recognize it. I made them with Spotlistr and tapmusic.net,
 but this month neither of them were working for me, so I wrote my own.
 
 Doing it myself also let me fix something I'd worked around for years.
-Some collage generators use Last.fm's rolling periods (7 days, 1 month, 
+Some collage generators use Last.fm's rolling periods (7 days, 1 month,
 3 months), which don't line up with calendar months. This tool counts
 every play inside the month itself.
 
@@ -23,11 +24,12 @@ small Node server with no dependencies that keeps the Last.fm API key private.
 
 - Exact play counts for any calendar month or any range of days, in your local time zone
 - Grid sizes from 1×1 to 20×20, exported as a PNG at 300px per cover (3000×3000 for 10×10)
-- Two downloads: the plain square grid, or the grid with a band above it showing the month and username
+- Two downloads: the plain grid, or the grid with a band above it showing the period and username
 - Optional captions on each tile: artist, album, both, plus play counts and rank numbers
-- Cover lookup for albums whose scrobbles carry no artwork, with text tiles as a fallback
+- Cover lookup through Last.fm and then iTunes for albums whose scrobbles carry no artwork, with text tiles as a last resort
 - Ranked album and song lists that can be copied as plain text
 - Layout and caption changes redraw instantly from cached data
+- Settings (username, grid size, captions, period) are remembered in the browser
 
 ## running it
 
@@ -58,7 +60,7 @@ Requires Node 21.7 or later.
 This section walks through the problems the tool has to solve, in the order
 the data flows through it.
 
-### 1. getting exact monthly counts
+### 1. getting exact counts
 
 Last.fm offers two ways to ask what someone listened to.
 
@@ -69,7 +71,8 @@ but only for fixed periods (`7day`, `1month`, `3month`, `12month`, `overall`).
 
 **`user.getRecentTracks`** returns the raw scrobble history, one row per play,
 and accepts `from` and `to` timestamps. That is the one this tool uses: it
-downloads every scrobble in the month and counts them itself. More requests,
+downloads every scrobble in the chosen month or date range and counts them
+itself. More requests,
 but the numbers are exact and any date range works.
 
 ### 2. defining "a month" (and any other period)
@@ -134,7 +137,7 @@ profile (17), are shown immediately.
 Two quirks of the response format are handled while flattening pages:
 
 - A page holding exactly one track returns it as an object, not an array, so
-  each page is normalised with `[].concat(track)`.
+  each page is normalized with `[].concat(track)`.
 - If something is playing right now, it appears at the top of page 1 marked
   `nowplaying`. It has not been scrobbled yet, so it is skipped.
 
@@ -148,29 +151,29 @@ are the same release under different tags.
 Play counts tie often, especially further down a 100-album grid, so ties need
 a rule that gives the same answer every time. The tie-breaks are, in order:
 
-1. The album first played earlier in the month ranks higher
+1. The album first played earlier in the period ranks higher
 2. Artist name, alphabetically
 3. Album or song title, alphabetically
 
 ### 5. covers
 
 Each scrobble carries the album's artwork URLs, but sometimes they are empty
-or point to Last.fm's grey star placeholder. The placeholder has an ordinary
-looking URL, so it is recognised by its file hash. Albums on the grid that
+or point to Last.fm's gray star placeholder. The placeholder has an ordinary
+looking URL, so it is recognized by its file hash. Albums on the grid that
 still have no cover go through two more lookups:
 
 1. **Last.fm `album.getInfo`.** Scrobbles occasionally leave out artwork that
    the album's own page has.
 2. **iTunes Search.** Last.fm simply has no artwork for a lot of small
    releases, especially self-released singles and EPs, and `album.getInfo`
-   returns an empty image for them too. Apple's catalogue usually has them.
+   returns an empty image for them too. Apple's catalog usually has them.
    The search API needs no key and, like its image CDN, sends CORS headers,
    so it is called straight from the browser.
 
 The iTunes step is mostly a matching problem. The same release is often
 titled differently on each service: Last.fm has "BUTTER" where iTunes has
 "BUTTER - Single", and "Sweet Pine Dream Navigator" is
-"Sweet Pine Dream Navigator - EP". Both names are normalised before comparing
+"Sweet Pine Dream Navigator - EP". Both names are normalized before comparing
 (lowercase, accents removed, "- Single" and "- EP" suffixes and bracketed
 notes like "(Deluxe Edition)" dropped, punctuation removed), and a result only
 counts if the album matches exactly after that and the artist names overlap.
@@ -202,6 +205,12 @@ Caption text is drawn with a dark outline (`strokeText`, then `fillText` on
 top) rather than over a shaded band, so it stays readable on any cover without
 darkening the artwork. Canvas text also does not wait for webfonts to load,
 so the renderer calls `document.fonts.load()` before drawing.
+
+The titled download is built separately from what's on screen: a new canvas a
+little taller than the grid, with the grid copied in below a band holding the
+period and username. The band's height is a fixed share of the grid's width, so
+it looks the same at any grid size, and both texts shrink together until they
+fit side by side, which matters for a long range label on a narrow grid.
 
 ### 7. keeping the api key private
 
@@ -243,6 +252,7 @@ directly from Last.fm's CDN.
 
 ```
 server.js             static file server and Last.fm proxy (holds the API key)
+package.json          npm start; no dependencies
 .env.example          template for .env (API key, default user, port)
 index.html            page structure: settings rail, grid, ranked lists
 css/style.css         styling and design tokens
@@ -251,7 +261,7 @@ js/
   lastfm.js           API requests, paging, retries, ranking, cover lookup
   itunes.js           cover art fallback via the iTunes Search API
   period.js           months and date ranges: boundaries, labels, file names
-  grid.js             canvas rendering and captions
+  grid.js             canvas rendering, captions and the titled export band
 ```
 
 ## limitations
@@ -260,8 +270,9 @@ js/
   separately, as they do on Last.fm itself.
 - Scrobbles with no album name are left out of the album ranking but still
   count toward songs.
-- A very heavy month (tens of thousands of scrobbles) takes a while to fetch,
-  since every page has to be downloaded.
+- Long ranges take a while to fetch, since every page of scrobbles has to be
+  downloaded. Four months of my listening (about 5,500 scrobbles) takes around
+  15 seconds; a year of heavy listening could take a few minutes.
 - It needs the Node server running, so it can't be hosted as a plain static
   site (GitHub Pages, for example) without moving the proxy to a serverless
   function.

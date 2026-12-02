@@ -50,7 +50,9 @@ const els = {
 };
 
 /** Form values remembered between visits, saved to localStorage under STORAGE_KEY. */
-const STORAGE_KEY = 'lastfm-10x10';
+const STORAGE_KEY = 'lastfm-gridmaker';
+/** The key used before the project was renamed; read once and then removed. */
+const LEGACY_STORAGE_KEY = 'lastfm-10x10';
 const FIELDS = ['user', 'cols', 'rows', 'names', 'rangeStart', 'rangeEnd'];
 const CHECKS = ['showPlays', 'showRank', 'skipNoCover'];
 
@@ -60,14 +62,16 @@ const CHECKS = ['showPlays', 'showRank', 'skipNoCover'];
 
 function loadSettings() {
   try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || legacy || '{}');
     for (const f of FIELDS) if (s[f] != null) els[f].value = s[f];
     for (const c of CHECKS) if (s[c] != null) els[c].checked = s[c];
     if (s.period) setPeriodKind(s.period);
-    // Earlier versions stored the API key in the browser. Remove it if present.
-    if ('apiKey' in s) {
-      delete s.apiKey;
+    // Earlier versions stored the API key in the browser. Never carry it forward.
+    delete s.apiKey;
+    if (legacy !== null) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     }
   } catch {
     /* storage unavailable */

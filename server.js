@@ -1,5 +1,5 @@
 /**
- * Local server for lastfm-10x10.
+ * Local server for lastfm-gridmaker.
  *
  * Serves the static site and proxies Last.fm API calls so the API key stays on
  * the server. The browser calls /api/lastfm?method=...; this server adds the key
@@ -132,6 +132,6 @@ const server = createServer((req, res) => {
 
 // Bound to localhost only: this is a personal tool, not a public service.
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`lastfm-10x10 running at http://localhost:${PORT}`);
+  console.log(`lastfm-gridmaker running at http://localhost:${PORT}`);
   if (!API_KEY) console.warn('Warning: LASTFM_API_KEY is not set. Copy .env.example to .env and add your key.');
 });

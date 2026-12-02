@@ -12,7 +12,7 @@ export const TILE = 300;
 const FONT_FAMILY = '"IBM Plex Sans", system-ui, sans-serif';
 const font = (weight, size) => ({ css: `${weight} ${size}px ${FONT_FAMILY}`, size });
 
-/** Colours from the site palette (see css/style.css). */
+/** Colors from the site palette (see css/style.css). */
 const COLORS = {
   background: '#100f16',
   tile: '#17161f',
@@ -86,7 +86,7 @@ function wrap(ctx, text, maxWidth, maxLines) {
 
 /**
  * A tile for an album with no artwork. When captions are on they already name
- * the album, so the tile stays plain; otherwise the album and artist are centred on it.
+ * the album, so the tile stays plain; otherwise the album and artist are centered on it.
  */
 function drawMissingCover(ctx, x, y, album, captioned) {
   ctx.fillStyle = COLORS.tile;

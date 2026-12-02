@@ -3,7 +3,7 @@
  *
  * Last.fm has no artwork for many small releases (self-released singles and EPs
  * especially), and album.getInfo returns an empty image for them too. Apple's
- * catalogue often does have them, and its search API needs no key and sends
+ * catalog often does have them, and its search API needs no key and sends
  * CORS headers, as does its image CDN, so it can be queried from the browser
  * and drawn onto the canvas without blocking the PNG export.
  *
@@ -17,7 +17,7 @@ const RESULT_LIMIT = 10;
 const ARTWORK_SIZE = '600x600bb';
 
 /**
- * Reduce a title or artist name to a form that survives catalogue differences:
+ * Reduce a title or artist name to a form that survives catalog differences:
  * lowercase, no accents, no "- EP" / "- Single" suffix, no (Deluxe Edition) or
  * [Remastered] notes, "&" as "and", and only letters and digits.
  */
@@ -25,7 +25,7 @@ export function normalize(name) {
   return name
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '') // combining accent marks left by NFKD
     .replace(/\s+-\s+(single|ep)\s*$/, '')
     .replace(/\s*[([][^)\]]*[)\]]/g, '')
     .replace(/&/g, ' and ')
