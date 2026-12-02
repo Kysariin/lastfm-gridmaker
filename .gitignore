@@ -1,0 +1,8 @@
+# Personal API key
+js/config.js
+
+# Local editor and tooling settings
+.claude/
+.vscode/
+.DS_Store
+Thumbs.db

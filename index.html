@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>monthly 10×10</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=IBM+Plex+Sans:wght@300;400;500&family=IBM+Plex+Mono:wght@400&display=swap"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <aside class="rail">
+      <div class="wordmark">monthly<br />10×10</div>
+
+      <form id="form" class="controls" autocomplete="on">
+        <label class="field">
+          <span class="meta-label">user</span>
+          <input id="user" name="username" required spellcheck="false" />
+        </label>
+        <label class="field" id="apiKeyField">
+          <span class="meta-label">api key</span>
+          <input id="apiKey" name="lastfm-api-key" required spellcheck="false" autocomplete="off" />
+          <a class="hint" href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">get one at last.fm</a>
+        </label>
+        <label class="field">
+          <span class="meta-label">month</span>
+          <input id="month" type="month" required />
+        </label>
+
+        <div class="pair">
+          <label class="field">
+            <span class="meta-label">columns</span>
+            <input id="cols" type="number" min="1" max="20" value="10" />
+          </label>
+          <label class="field">
+            <span class="meta-label">rows</span>
+            <input id="rows" type="number" min="1" max="20" value="10" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="meta-label">names on tiles</span>
+          <select id="names">
+            <option value="none">none</option>
+            <option value="artist">artist</option>
+            <option value="album">album</option>
+            <option value="both">album and artist</option>
+          </select>
+        </label>
+
+        <div class="checks">
+          <label><input id="showPlays" type="checkbox" /> play counts</label>
+          <label><input id="showRank" type="checkbox" /> rank numbers</label>
+          <label><input id="skipNoCover" type="checkbox" /> skip albums with no cover</label>
+        </div>
+
+        <button id="go" type="submit" class="action">make grid</button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </aside>
+
+    <main class="content">
+      <section id="empty" class="empty">
+        <span class="meta-label">no grid yet</span>
+        <p>
+          Pick a month and the albums I played most that month appear here as a cover grid,
+          ranked by scrobble count, with the top songs listed underneath.
+        </p>
+      </section>
+
+      <section id="result" class="result" hidden>
+        <header class="result-head">
+          <div>
+            <h1 id="resultTitle"></h1>
+            <p id="resultMeta" class="meta-line"></p>
+          </div>
+          <button id="download" type="button" class="action">download png</button>
+        </header>
+
+        <canvas id="canvas"></canvas>
+
+        <details class="ranked">
+          <summary>
+            <span class="meta-label">albums</span>
+            <span id="albumCount" class="count"></span>
+          </summary>
+          <ol id="albumList" class="rows"></ol>
+          <button id="copyAlbums" type="button" class="text-action">copy as text</button>
+        </details>
+
+        <details class="ranked">
+          <summary>
+            <span class="meta-label">songs</span>
+            <span id="songCount" class="count"></span>
+          </summary>
+          <ol id="songList" class="rows"></ol>
+          <button id="copySongs" type="button" class="text-action">copy as text</button>
+        </details>
+      </section>
+    </main>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
