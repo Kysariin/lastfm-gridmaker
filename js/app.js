@@ -14,7 +14,7 @@ import {
   monthRange,
   LastfmError,
 } from './lastfm.js';
-import { renderGrid } from './grid.js';
+import { renderGrid, addTitleBand } from './grid.js';
 
 /** How many songs the songs list shows. */
 const SONG_LIMIT = 100;
@@ -38,6 +38,7 @@ const els = {
   resultMeta: $('resultMeta'),
   canvas: $('canvas'),
   download: $('download'),
+  downloadTitled: $('downloadTitled'),
   albumList: $('albumList'),
   albumCount: $('albumCount'),
   songList: $('songList'),
@@ -212,7 +213,7 @@ async function draw() {
   if (!shown) return;
   shownAlbums = shown;
 
-  els.resultTitle.textContent = `${current.user} · ${monthLabel(current.month)}`;
+  els.resultTitle.textContent = `${monthLabel(current.month)} · ${current.user}`;
   els.resultMeta.textContent = [
     plural(current.scrobbles, 'scrobble'),
     plural(current.albums.length, 'album'),
@@ -288,14 +289,23 @@ async function make(event) {
 
 // ---- Output ----
 
-/** Save the canvas as a PNG named after the user, month and grid size. */
-function download() {
+/**
+ * Save the grid as a PNG named after the month, user and grid size.
+ * With `titled`, a band above the grid carries the month and username;
+ * without it, the image is just the covers.
+ */
+async function download(titled) {
   if (!current) return;
   const { cols, rows } = options();
-  els.canvas.toBlob((blob) => {
+  const image = titled
+    ? await addTitleBand(els.canvas, monthLabel(current.month), current.user)
+    : els.canvas;
+  const name = `${current.month}-${current.user}-${cols}x${rows}${titled ? '-titled' : ''}.png`;
+
+  image.toBlob((blob) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${current.user}-${current.month}-${cols}x${rows}.png`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }, 'image/png');
@@ -327,7 +337,8 @@ loadSettings();
 els.month.value = defaultMonth();
 els.month.max = currentMonth();
 els.form.addEventListener('submit', make);
-els.download.addEventListener('click', download);
+els.download.addEventListener('click', () => download(false));
+els.downloadTitled.addEventListener('click', () => download(true));
 $('copyAlbums').addEventListener('click', (e) =>
   copy(e.currentTarget, shownAlbums.map((a, i) => `${i + 1}. ${a.artist} - ${a.album} (${a.plays})`)),
 );

@@ -214,3 +214,68 @@ export async function renderGrid(canvas, albums, opts, isStale = () => false) {
 
   return placed;
 }
+
+/**
+ * A copy of the grid with a title band above it: the month on the left in the
+ * display serif, the username on the right in mono capitals, matching the page.
+ *
+ * The band scales with the grid's width so it reads the same at any size, and
+ * both texts shrink together if a narrow grid can't fit them side by side.
+ */
+export async function addTitleBand(gridCanvas, title, user) {
+  const width = gridCanvas.width;
+  const band = Math.round(Math.max(TILE * 0.5, width * 0.06));
+  const pad = Math.round(band * 0.3);
+
+  let titleSize = band * 0.46;
+  let userSize = band * 0.15;
+  const titleFont = (size) => `300 ${size}px "Cormorant Garamond", Garamond, serif`;
+  const userFont = (size) => `400 ${size}px "IBM Plex Mono", ui-monospace, monospace`;
+  await Promise.all(
+    [titleFont(40), userFont(20)].map((f) => document.fonts.load(f).catch(() => {})),
+  );
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = gridCanvas.height + band;
+  const ctx = canvas.getContext('2d');
+
+  // Mono labels on the page are letter-spaced uppercase; canvas supports the same spacing.
+  const label = user.toUpperCase();
+  const measure = () => {
+    ctx.font = titleFont(titleSize);
+    const titleWidth = ctx.measureText(title).width;
+    ctx.font = userFont(userSize);
+    ctx.letterSpacing = `${userSize * 0.18}px`;
+    const userWidth = ctx.measureText(label).width;
+    ctx.letterSpacing = '0px';
+    return titleWidth + pad + userWidth;
+  };
+  while (measure() > width - pad * 2 && titleSize > 8) {
+    titleSize *= 0.92;
+    userSize *= 0.92;
+  }
+
+  ctx.fillStyle = COLORS.background;
+  ctx.fillRect(0, 0, width, canvas.height);
+  ctx.drawImage(gridCanvas, 0, band);
+
+  // Both texts share a baseline a little above the band's lower edge.
+  const baseline = band - pad * 0.9;
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.font = titleFont(titleSize);
+  ctx.fillStyle = COLORS.ink;
+  ctx.textAlign = 'left';
+  ctx.fillText(title, pad, baseline);
+
+  ctx.font = userFont(userSize);
+  ctx.letterSpacing = `${userSize * 0.18}px`;
+  ctx.fillStyle = COLORS.muted;
+  ctx.textAlign = 'right';
+  // Letter spacing also follows the last letter; shift right by one gap so the text ends at the padding.
+  ctx.fillText(label, width - pad + userSize * 0.18, baseline);
+  ctx.letterSpacing = '0px';
+
+  return canvas;
+}

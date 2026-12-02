@@ -22,6 +22,7 @@ small Node server with no dependencies that keeps the Last.fm API key private.
 
 - Exact play counts for any calendar month, in your local time zone
 - Grid sizes from 1×1 to 20×20, exported as a PNG at 300px per cover (3000×3000 for 10×10)
+- Two downloads: the plain square grid, or the grid with a band above it showing the month and username
 - Optional captions on each tile: artist, album, both, plus play counts and rank numbers
 - Cover lookup for albums whose scrobbles carry no artwork, with text tiles as a fallback
 - Ranked album and song lists that can be copied as plain text
