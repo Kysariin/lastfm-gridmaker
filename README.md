@@ -5,9 +5,15 @@ album covers, ranked by how many times each album was played. The most-played
 album sits top-left and the ranking reads left to right, top to bottom. Below
 the grid are the ranked album list and the month's top 100 songs.
 
-I wanted a monthly chart that counts plays exactly. The usual collage
-generators only offer Last.fm's rolling periods (7 days, 1 month, 3 months),
-which don't line up with calendar months, so I wrote one that does.
+For over two years I've made a "Spotify 10×10" at the end of every month: a
+grid of my most-played albums, built from my Last.fm data and labelled Spotify
+because more people recognise it. I made them with Spotlistr and tapmusic.net,
+and this month neither of them was working, so I wrote my own.
+
+Writing it myself also let me fix something I'd worked around for years.
+Collage generators like tapmusic use Last.fm's rolling periods (7 days,
+1 month, 3 months), which don't line up with calendar months. This tool counts
+every play inside the month itself.
 
 It is plain HTML, CSS and JavaScript with no dependencies and no build step.
 
