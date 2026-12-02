@@ -9,6 +9,8 @@
  * API reference: https://www.last.fm/api
  */
 
+import { findItunesCover } from './itunes.js';
+
 /** The server's proxy endpoint. It accepts the same query parameters as Last.fm, minus the key. */
 const API_ROOT = '/api/lastfm';
 
@@ -216,14 +218,20 @@ export function rankSongs(scrobbles) {
   });
 }
 
+/** iTunes allows roughly 20 searches a minute, so its lookups run two at a time. */
+const ITUNES_CONCURRENCY = 2;
+
 /**
- * Look up covers for albums that have none, via album.getInfo.
- * Scrobble data sometimes omits artwork that the album page has. Albums Last.fm
- * does not recognise are left without an image and drawn as text tiles.
+ * Look up covers for albums that have none, in two passes.
+ *
+ * 1. Last.fm album.getInfo. Scrobbles sometimes omit artwork that the album page has.
+ * 2. iTunes Search, for albums Last.fm has no artwork for at all, which is common
+ *    for self-released singles and EPs.
+ *
+ * Albums neither source can match are left without an image and drawn as text tiles.
  */
 export async function fillMissingCovers(albums, signal) {
-  const missing = albums.filter((album) => !album.image);
-  await pool(missing, CONCURRENCY, async (album) => {
+  await pool(albums.filter((album) => !album.image), CONCURRENCY, async (album) => {
     try {
       const params = { method: 'album.getinfo', artist: album.artist, album: album.album, autocorrect: 1 };
       const data = await call(params, signal);
@@ -231,6 +239,10 @@ export async function fillMissingCovers(albums, signal) {
     } catch (error) {
       if (error.name === 'AbortError') throw error;
     }
+  });
+
+  await pool(albums.filter((album) => !album.image), ITUNES_CONCURRENCY, async (album) => {
+    album.image = await findItunesCover(album.artist, album.album, signal);
   });
 }
 

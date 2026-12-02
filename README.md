@@ -6,13 +6,13 @@ album sits top-left and the ranking reads left to right, top to bottom. Below
 the grid are the ranked album list and the month's top 100 songs.
 
 For over two years I've made a "Spotify 10×10" at the end of every month: a
-grid of my most-played albums, built from my Last.fm data and labelled Spotify
-because more people recognise it. I made them with Spotlistr and tapmusic.net,
-and this month neither of them was working, so I wrote my own.
+grid of my most-played albums, built from my Last.fm data and labeled Spotify
+because more people recognize it. I made them with Spotlistr and tapmusic.net,
+but this month neither of them were working for me, so I wrote my own.
 
-Writing it myself also let me fix something I'd worked around for years.
-Collage generators like tapmusic use Last.fm's rolling periods (7 days,
-1 month, 3 months), which don't line up with calendar months. This tool counts
+Doing it myself also let me fix something I'd worked around for years.
+Some collage generators use Last.fm's rolling periods (7 days, 1 month, 
+3 months), which don't line up with calendar months. This tool counts
 every play inside the month itself.
 
 The page is plain HTML, CSS and JavaScript with no build step, served by a
@@ -145,8 +145,28 @@ a rule that gives the same answer every time. The tie-breaks are, in order:
 Each scrobble carries the album's artwork URLs, but sometimes they are empty
 or point to Last.fm's grey star placeholder. The placeholder has an ordinary
 looking URL, so it is recognised by its file hash. Albums on the grid that
-still have no cover get one `album.getInfo` lookup; any that Last.fm doesn't
-know become a text tile with the album and artist names.
+still have no cover go through two more lookups:
+
+1. **Last.fm `album.getInfo`.** Scrobbles occasionally leave out artwork that
+   the album's own page has.
+2. **iTunes Search.** Last.fm simply has no artwork for a lot of small
+   releases, especially self-released singles and EPs, and `album.getInfo`
+   returns an empty image for them too. Apple's catalogue usually has them.
+   The search API needs no key and, like its image CDN, sends CORS headers,
+   so it is called straight from the browser.
+
+The iTunes step is mostly a matching problem. The same release is often
+titled differently on each service: Last.fm has "BUTTER" where iTunes has
+"BUTTER - Single", and "Sweet Pine Dream Navigator" is
+"Sweet Pine Dream Navigator - EP". Both names are normalised before comparing
+(lowercase, accents removed, "- Single" and "- EP" suffixes and bracketed
+notes like "(Deluxe Edition)" dropped, punctuation removed), and a result only
+counts if the album matches exactly after that and the artist names overlap.
+A wrong cover is worse than a text tile, so anything less certain is skipped.
+
+iTunes allows roughly 20 searches a minute, so these lookups run two at a time.
+Albums neither source can match become text tiles with the album and artist
+names.
 
 ### 6. drawing and exporting
 
@@ -217,6 +237,7 @@ css/style.css         styling and design tokens
 js/
   app.js              form handling, caching, redraws, download and copy
   lastfm.js           API requests, paging, retries, ranking, cover lookup
+  itunes.js           cover art fallback via the iTunes Search API
   grid.js             canvas rendering and captions
 ```
 
