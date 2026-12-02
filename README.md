@@ -17,6 +17,11 @@ Some collage generators use Last.fm's rolling periods (7 days, 1 month,
 3 months), which don't line up with calendar months. This tool counts
 every play inside the month itself.
 
+It also lists my most-played songs, which the grid tools I used before didn't.
+When I post the 10×10 to my story, I try to pair it with one of my most-played
+songs of the month, and having the ranked list right under the grid makes
+that easy to pick.
+
 The page is plain HTML, CSS and JavaScript with no build step. It's published
 on GitHub Pages, and anyone can use it without a Last.fm account or API key:
 requests go through a small Cloudflare Worker that holds the key. Locally, a
