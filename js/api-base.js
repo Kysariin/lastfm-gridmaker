@@ -7,7 +7,7 @@
  */
 
 /** The deployed worker's address, printed by `npm run worker:deploy`. */
-export const WORKER_URL = 'https://lastfm-gridmaker.WORKERS_SUBDOMAIN.workers.dev';
+export const WORKER_URL = 'https://lastfm-gridmaker.kysariin.workers.dev';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
