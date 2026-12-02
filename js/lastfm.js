@@ -245,14 +245,3 @@ export async function fillMissingCovers(albums, signal) {
     album.image = await findItunesCover(album.artist, album.album, signal);
   });
 }
-
-/**
- * The first and last second of a calendar month ("2026-11") as unix timestamps,
- * in the viewer's local time zone so the month matches what they consider "November".
- */
-export function monthRange(yearMonth) {
-  const [year, month] = yearMonth.split('-').map(Number);
-  const start = new Date(year, month - 1, 1);
-  const nextStart = new Date(year, month, 1);
-  return [Math.floor(start / 1000), Math.floor(nextStart / 1000) - 1];
-}

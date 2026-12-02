@@ -21,10 +21,27 @@
           <span class="meta-label">user</span>
           <input id="user" name="username" required spellcheck="false" />
         </label>
-        <label class="field">
+        <div class="field">
+          <span class="meta-label">period</span>
+          <div class="toggle" role="radiogroup" aria-label="period">
+            <label><input type="radio" name="period" value="month" checked /> month</label>
+            <label><input type="radio" name="period" value="range" /> date range</label>
+          </div>
+        </div>
+        <label class="field" id="monthField">
           <span class="meta-label">month</span>
           <input id="month" type="month" required />
         </label>
+        <div class="pair" id="rangeFields" hidden>
+          <label class="field">
+            <span class="meta-label">from</span>
+            <input id="rangeStart" type="date" required />
+          </label>
+          <label class="field">
+            <span class="meta-label">to</span>
+            <input id="rangeEnd" type="date" required />
+          </label>
+        </div>
 
         <div class="pair">
           <label class="field">
@@ -62,7 +79,7 @@
       <section id="empty" class="empty">
         <span class="meta-label">no grid yet</span>
         <p>
-          Pick a month and the albums I played most that month appear here as a cover grid,
+          Pick a month or a date range and the albums I played most in it appear here as a cover grid,
           ranked by scrobble count, with the top songs listed underneath.
         </p>
       </section>

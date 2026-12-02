@@ -1,7 +1,8 @@
 # lastfm-10x10
 
 A browser tool that turns one month of Last.fm scrobbles into a 10×10 grid of
-album covers, ranked by how many times each album was played. The most-played
+album covers, ranked by how many times each album was played. It also works
+for any date range, like a single week or a four-month stretch. The most-played
 album sits top-left and the ranking reads left to right, top to bottom. Below
 the grid are the ranked album list and the month's top 100 songs.
 
@@ -20,7 +21,7 @@ small Node server with no dependencies that keeps the Last.fm API key private.
 
 ## features
 
-- Exact play counts for any calendar month, in your local time zone
+- Exact play counts for any calendar month or any range of days, in your local time zone
 - Grid sizes from 1×1 to 20×20, exported as a PNG at 300px per cover (3000×3000 for 10×10)
 - Two downloads: the plain square grid, or the grid with a band above it showing the month and username
 - Optional captions on each tile: artist, album, both, plus play counts and rank numbers
@@ -71,12 +72,12 @@ and accepts `from` and `to` timestamps. That is the one this tool uses: it
 downloads every scrobble in the month and counts them itself. More requests,
 but the numbers are exact and any date range works.
 
-### 2. defining "a month"
+### 2. defining "a month" (and any other period)
 
 A month boundary is a moment in time, and which moment depends on where you
 are: midnight on 1 November in New York is 04:00 UTC. The API takes UTC unix
-timestamps, so `monthRange()` builds the boundaries with the local-time `Date`
-constructor and converts them:
+timestamps, so `monthPeriod()` in `js/period.js` builds the boundaries with the
+local-time `Date` constructor and converts them:
 
 ```js
 const start = new Date(year, month - 1, 1);  // local midnight on the 1st
@@ -87,6 +88,16 @@ return [Math.floor(start / 1000), Math.floor(nextStart / 1000) - 1]; // inclusiv
 Deriving the end from the start of the next month also gets daylight saving
 right for free. November in the US starts in EDT and ends in EST, and the
 range comes out one hour longer than 30 × 24 hours, as it should.
+
+Date ranges (`rangePeriod()`) work the same way at the scale of days. Both ends
+are included, so the range runs from midnight at the start of the first day to
+midnight after the last, minus one second. The day after is computed with
+`setDate(date + 1)` rather than by adding 24 hours, because the day the clocks
+change is 23 or 25 hours long.
+
+Every period also records whether it has ended yet. Finished periods are
+cached, so going back to one is instant, but a period that includes today is
+always refetched, since it's still gaining scrobbles.
 
 ### 3. paging, politely
 
@@ -239,6 +250,7 @@ js/
   app.js              form handling, caching, redraws, download and copy
   lastfm.js           API requests, paging, retries, ranking, cover lookup
   itunes.js           cover art fallback via the iTunes Search API
+  period.js           months and date ranges: boundaries, labels, file names
   grid.js             canvas rendering and captions
 ```
 

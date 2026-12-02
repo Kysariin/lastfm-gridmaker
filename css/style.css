@@ -135,6 +135,48 @@ a:hover {
   gap: var(--space-3);
 }
 
+/* Two-way choice drawn as text: the active option is ink with an iris rule. */
+.toggle {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.toggle label {
+  font-size: 14px;
+  color: var(--dim);
+  padding-bottom: 4px;
+  border-bottom: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    color var(--duration) ease,
+    border-color var(--duration) ease;
+}
+
+.toggle label:hover {
+  color: var(--ink);
+}
+
+.toggle label:has(input:checked) {
+  color: var(--ink);
+  border-bottom-color: var(--iris);
+}
+
+.toggle label:has(input:focus-visible) {
+  outline: 1px solid var(--iris-deep);
+  outline-offset: 2px;
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator {
+  filter: invert(0.6);
+  cursor: pointer;
+}
+
 input:not([type='checkbox']),
 select {
   font: 300 14px var(--font-sans);

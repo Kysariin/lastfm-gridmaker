@@ -1,9 +1,9 @@
 /**
  * Page controller.
  *
- * Reads the form, fetches and ranks a month of scrobbles, draws the grid and
- * fills in the ranked lists. Ranked data is cached per user and month, so
- * layout and caption changes redraw immediately without another fetch.
+ * Reads the form, fetches and ranks the scrobbles in a month or date range,
+ * draws the grid and fills in the ranked lists. Ranked data is cached per user
+ * and period, so layout and caption changes redraw immediately without another fetch.
  */
 
 import {
@@ -11,10 +11,10 @@ import {
   rankAlbums,
   rankSongs,
   fillMissingCovers,
-  monthRange,
   LastfmError,
 } from './lastfm.js';
 import { renderGrid, addTitleBand } from './grid.js';
+import { monthPeriod, rangePeriod, isoDate, isoMonth } from './period.js';
 
 /** How many songs the songs list shows. */
 const SONG_LIMIT = 100;
@@ -24,6 +24,10 @@ const els = {
   form: $('form'),
   user: $('user'),
   month: $('month'),
+  monthField: $('monthField'),
+  rangeFields: $('rangeFields'),
+  rangeStart: $('rangeStart'),
+  rangeEnd: $('rangeEnd'),
   cols: $('cols'),
   rows: $('rows'),
   names: $('names'),
@@ -47,7 +51,7 @@ const els = {
 
 /** Form values remembered between visits, saved to localStorage under STORAGE_KEY. */
 const STORAGE_KEY = 'lastfm-10x10';
-const FIELDS = ['user', 'cols', 'rows', 'names'];
+const FIELDS = ['user', 'cols', 'rows', 'names', 'rangeStart', 'rangeEnd'];
 const CHECKS = ['showPlays', 'showRank', 'skipNoCover'];
 
 // ---- Saved settings ----
@@ -59,6 +63,7 @@ function loadSettings() {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     for (const f of FIELDS) if (s[f] != null) els[f].value = s[f];
     for (const c of CHECKS) if (s[c] != null) els[c].checked = s[c];
+    if (s.period) setPeriodKind(s.period);
     // Earlier versions stored the API key in the browser. Remove it if present.
     if ('apiKey' in s) {
       delete s.apiKey;
@@ -74,23 +79,49 @@ function saveSettings() {
     const s = {};
     for (const f of FIELDS) s[f] = els[f].value;
     for (const c of CHECKS) s[c] = els[c].checked;
+    s.period = periodKind();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
   } catch {
     /* storage unavailable */
   }
 }
 
-const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+// ---- Period ----
 
-// Default to last month: that's the one with a complete chart.
-function defaultMonth() {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
-  return ym(d);
+/** Which kind of period is selected: "month" or "range". */
+const periodKind = () => els.form.elements.period.value;
+
+/** Show the inputs for one kind of period. Hidden inputs are disabled so they skip validation. */
+function setPeriodKind(kind) {
+  els.form.elements.period.value = kind;
+  const isRange = kind === 'range';
+  els.monthField.hidden = isRange;
+  els.month.disabled = isRange;
+  els.rangeFields.hidden = !isRange;
+  els.rangeStart.disabled = !isRange;
+  els.rangeEnd.disabled = !isRange;
 }
 
-const currentMonth = () => ym(new Date());
+/** Defaults: last month (the most recent complete one), and the last 7 days for a range. */
+function setPeriodDefaults() {
+  const today = new Date();
+  const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const weekAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
+  els.month.value = isoMonth(lastMonth);
+  els.month.max = isoMonth(today);
+  els.rangeStart.value = isoDate(weekAgo);
+  els.rangeEnd.value = isoDate(today);
+  els.rangeStart.max = els.rangeEnd.max = isoDate(today);
+}
+
+/** The period chosen in the form, or an error message if the range is backwards. */
+function selectedPeriod() {
+  if (periodKind() === 'month') return { period: monthPeriod(els.month.value) };
+  const start = els.rangeStart.value;
+  const end = els.rangeEnd.value;
+  if (start > end) return { error: 'the start date is after the end date' };
+  return { period: rangePeriod(start, end) };
+}
 
 function setStatus(msg, isError = false) {
   els.status.textContent = msg;
@@ -103,20 +134,13 @@ function clampInt(input, min, max) {
   return n;
 }
 
-function monthLabel(yyyyMm) {
-  const [y, m] = yyyyMm.split('-').map(Number);
-  return new Date(y, m - 1, 1)
-    .toLocaleDateString('en', { month: 'long', year: 'numeric' })
-    .toLowerCase();
-}
-
 const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 
 // ---- Data ----
 
-/** "user|yyyy-mm" -> { albums, songs, scrobbles } */
+/** "user|from|to" -> { albums, songs, scrobbles } */
 const cache = new Map();
-/** The month currently on screen: { user, month, albums, songs, scrobbles }. */
+/** The period currently on screen: { user, period, albums, songs, scrobbles }. */
 let current = null;
 /** Albums placed on the grid by the last draw, in rank order. */
 let shownAlbums = [];
@@ -213,7 +237,7 @@ async function draw() {
   if (!shown) return;
   shownAlbums = shown;
 
-  els.resultTitle.textContent = `${monthLabel(current.month)} · ${current.user}`;
+  els.resultTitle.textContent = `${current.period.label} · ${current.user}`;
   els.resultMeta.textContent = [
     plural(current.scrobbles, 'scrobble'),
     plural(current.albums.length, 'album'),
@@ -227,23 +251,27 @@ async function draw() {
   setStatus(missing > 0 ? `not enough albums to fill ${plural(missing, 'slot')}` : '');
 }
 
-/** Form submit: fetch (or reuse) the chosen month, then draw it. */
+/** Form submit: fetch (or reuse) the chosen period, then draw it. */
 async function make(event) {
   event.preventDefault();
   saveSettings();
 
   const user = els.user.value.trim();
-  const month = els.month.value;
-  if (!user || !month) return;
+  if (!user) return;
+  const { period, error } = selectedPeriod();
+  if (error) {
+    setStatus(error, true);
+    return;
+  }
 
-  const key = `${user.toLowerCase()}|${month}`;
+  const key = `${user.toLowerCase()}|${period.from}|${period.to}`;
   controller?.abort();
   controller = new AbortController();
   const { signal } = controller;
 
-  // The current month is still changing, so always refetch it.
-  if (cache.has(key) && month !== currentMonth()) {
-    current = { user, month, ...cache.get(key) };
+  // A period that hasn't ended is still gaining scrobbles, so always refetch it.
+  if (cache.has(key) && !period.live) {
+    current = { user, period, ...cache.get(key) };
     await draw();
     return;
   }
@@ -251,21 +279,20 @@ async function make(event) {
   els.go.disabled = true;
   setStatus('fetching scrobbles');
   try {
-    const [from, to] = monthRange(month);
     const tracks = await fetchScrobbles({
       user,
-      from,
-      to,
+      from: period.from,
+      to: period.to,
       signal,
       onProgress: (done, total) => setStatus(`fetching scrobbles · page ${done} of ${total}`),
     });
     if (!tracks.length) {
-      setStatus(`no scrobbles for ${user} in ${monthLabel(month)}`, true);
+      setStatus(`no scrobbles for ${user} in ${period.label}`, true);
       return;
     }
     const data = { albums: rankAlbums(tracks), songs: rankSongs(tracks), scrobbles: tracks.length };
     cache.set(key, data);
-    current = { user, month, ...data };
+    current = { user, period, ...data };
     await draw();
   } catch (e) {
     if (e.name === 'AbortError') return;
@@ -290,17 +317,17 @@ async function make(event) {
 // ---- Output ----
 
 /**
- * Save the grid as a PNG named after the month, user and grid size.
- * With `titled`, a band above the grid carries the month and username;
+ * Save the grid as a PNG named after the period, user and grid size.
+ * With `titled`, a band above the grid carries the period and username;
  * without it, the image is just the covers.
  */
 async function download(titled) {
   if (!current) return;
   const { cols, rows } = options();
   const image = titled
-    ? await addTitleBand(els.canvas, monthLabel(current.month), current.user)
+    ? await addTitleBand(els.canvas, current.period.label, current.user)
     : els.canvas;
-  const name = `${current.month}-${current.user}-${cols}x${rows}${titled ? '-titled' : ''}.png`;
+  const name = `${current.period.slug}-${current.user}-${cols}x${rows}${titled ? '-titled' : ''}.png`;
 
   image.toBlob((blob) => {
     const a = document.createElement('a');
@@ -333,10 +360,18 @@ try {
   /* no default user */
 }
 
+setPeriodDefaults();
+setPeriodKind('month');
 loadSettings();
-els.month.value = defaultMonth();
-els.month.max = currentMonth();
 els.form.addEventListener('submit', make);
+for (const radio of els.form.elements.period) {
+  radio.addEventListener('change', () => {
+    setPeriodKind(periodKind());
+    saveSettings();
+  });
+}
+// Keep the end date from being picked before the start date.
+els.rangeStart.addEventListener('change', () => (els.rangeEnd.min = els.rangeStart.value));
 els.download.addEventListener('click', () => download(false));
 els.downloadTitled.addEventListener('click', () => download(true));
 $('copyAlbums').addEventListener('click', (e) =>
