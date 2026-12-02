@@ -7,8 +7,7 @@ worker/.dev.vars
 worker/.wrangler/
 node_modules/
 
-# Local editor and tooling settings
-.claude/
+# Local editor settings
 .vscode/
 .DS_Store
 Thumbs.db
