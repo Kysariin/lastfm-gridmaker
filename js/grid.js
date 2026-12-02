@@ -216,8 +216,8 @@ export async function renderGrid(canvas, albums, opts, isStale = () => false) {
 }
 
 /**
- * A copy of the grid with a title band above it: the month on the left in the
- * display serif, the username on the right in mono capitals, matching the page.
+ * A copy of the grid with a title band above it: the month on the left and the
+ * username on the right, both in the display serif, sharing one baseline.
  *
  * The band scales with the grid's width so it reads the same at any size, and
  * both texts shrink together if a narrow grid can't fit them side by side.
@@ -225,33 +225,24 @@ export async function renderGrid(canvas, albums, opts, isStale = () => false) {
 export async function addTitleBand(gridCanvas, title, user) {
   const width = gridCanvas.width;
   const band = Math.round(Math.max(TILE * 0.5, width * 0.06));
-  const pad = Math.round(band * 0.3);
+  const edge = Math.round(band * 0.14); // inset from the left and right borders
+  const gap = band * 0.3; // minimum space between the two texts
 
-  let titleSize = band * 0.46;
-  let userSize = band * 0.15;
-  const titleFont = (size) => `300 ${size}px "Cormorant Garamond", Garamond, serif`;
-  const userFont = (size) => `400 ${size}px "IBM Plex Mono", ui-monospace, monospace`;
-  await Promise.all(
-    [titleFont(40), userFont(20)].map((f) => document.fonts.load(f).catch(() => {})),
-  );
+  let titleSize = band * 0.66;
+  let userSize = band * 0.36;
+  const serif = (size) => `300 ${size}px "Cormorant Garamond", Garamond, serif`;
+  await document.fonts.load(serif(40)).catch(() => {});
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = gridCanvas.height + band;
   const ctx = canvas.getContext('2d');
 
-  // Mono labels on the page are letter-spaced uppercase; canvas supports the same spacing.
-  const label = user.toUpperCase();
-  const measure = () => {
-    ctx.font = titleFont(titleSize);
-    const titleWidth = ctx.measureText(title).width;
-    ctx.font = userFont(userSize);
-    ctx.letterSpacing = `${userSize * 0.18}px`;
-    const userWidth = ctx.measureText(label).width;
-    ctx.letterSpacing = '0px';
-    return titleWidth + pad + userWidth;
+  const textWidth = (text, size) => {
+    ctx.font = serif(size);
+    return ctx.measureText(text).width;
   };
-  while (measure() > width - pad * 2 && titleSize > 8) {
+  while (textWidth(title, titleSize) + gap + textWidth(user, userSize) > width - edge * 2 && titleSize > 8) {
     titleSize *= 0.92;
     userSize *= 0.92;
   }
@@ -260,22 +251,19 @@ export async function addTitleBand(gridCanvas, title, user) {
   ctx.fillRect(0, 0, width, canvas.height);
   ctx.drawImage(gridCanvas, 0, band);
 
-  // Both texts share a baseline a little above the band's lower edge.
-  const baseline = band - pad * 0.9;
+  // Both texts sit on one baseline, a little above where the covers begin.
+  const baseline = band - band * 0.22;
   ctx.textBaseline = 'alphabetic';
 
-  ctx.font = titleFont(titleSize);
+  ctx.font = serif(titleSize);
   ctx.fillStyle = COLORS.ink;
   ctx.textAlign = 'left';
-  ctx.fillText(title, pad, baseline);
+  ctx.fillText(title, edge, baseline);
 
-  ctx.font = userFont(userSize);
-  ctx.letterSpacing = `${userSize * 0.18}px`;
+  ctx.font = serif(userSize);
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'right';
-  // Letter spacing also follows the last letter; shift right by one gap so the text ends at the padding.
-  ctx.fillText(label, width - pad + userSize * 0.18, baseline);
-  ctx.letterSpacing = '0px';
+  ctx.fillText(user, width - edge, baseline);
 
   return canvas;
 }
