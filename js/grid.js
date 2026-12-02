@@ -22,7 +22,7 @@ const COLORS = {
   outline: 'rgba(0, 0, 0, 0.85)',
 };
 
-const CAPTION_PADDING = 12;
+const CAPTION_PADDING = 14;
 const LINE_HEIGHT = 1.25;
 
 /** Covers already requested, keyed by URL, so redraws never refetch an image. */
@@ -96,8 +96,8 @@ function drawMissingCover(ctx, x, y, album, captioned) {
   const maxWidth = TILE - 40;
   const gap = 12;
   const blocks = [
-    { text: album.album, font: font(500, 26), color: COLORS.ink, maxLines: 3 },
-    { text: album.artist, font: font(400, 20), color: COLORS.muted, maxLines: 2 },
+    { text: album.album, font: font(500, 32), color: COLORS.ink, maxLines: 3 },
+    { text: album.artist, font: font(400, 24), color: COLORS.muted, maxLines: 2 },
   ];
   for (const block of blocks) {
     ctx.font = block.font.css;
@@ -121,20 +121,24 @@ function drawMissingCover(ctx, x, y, album, captioned) {
   }
 }
 
-/** The caption lines a tile should carry, given the display options. */
+/**
+ * The caption lines a tile should carry, given the display options.
+ * Sizes are for a 300px tile; a 10x10 grid is usually seen at a fraction of
+ * full size, so captions need to be large to stay readable when scaled down.
+ */
 function captionLines(album, rank, opts) {
   const lines = [];
-  if (opts.showRank) lines.push({ text: `#${rank}`, font: font(500, 22) });
+  if (opts.showRank) lines.push({ text: `#${rank}`, font: font(500, 32) });
   if (opts.names === 'album' || opts.names === 'both') {
-    lines.push({ text: album.album, font: font(500, 20), maxLines: 2 });
+    lines.push({ text: album.album, font: font(500, 28), maxLines: 2 });
   }
   if (opts.names === 'artist') {
-    lines.push({ text: album.artist, font: font(500, 20), maxLines: 2 });
+    lines.push({ text: album.artist, font: font(500, 30), maxLines: 2 });
   } else if (opts.names === 'both') {
-    lines.push({ text: album.artist, font: font(400, 18) });
+    lines.push({ text: album.artist, font: font(400, 24) });
   }
   if (opts.showPlays) {
-    lines.push({ text: `${album.plays} play${album.plays === 1 ? '' : 's'}`, font: font(400, 16) });
+    lines.push({ text: `${album.plays} play${album.plays === 1 ? '' : 's'}`, font: font(400, 22) });
   }
   return lines;
 }
@@ -161,7 +165,7 @@ function drawCaption(ctx, x, y, album, rank, opts) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 7;
   ctx.strokeStyle = COLORS.outline;
   ctx.fillStyle = COLORS.caption;
 
